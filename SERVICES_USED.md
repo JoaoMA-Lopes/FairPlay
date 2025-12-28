@@ -200,3 +200,86 @@
 
 All services are integrated with graceful fallbacks, ensuring the application works even when external APIs are not configured.
 
+## Confluent Cloud Services (New - Hackathon Integration)
+
+### 1. Confluent Kafka Streaming
+- **Status**: ✅ Implemented
+- **Purpose**: 
+  - Stream user ratings to Kafka in real-time
+  - Process rating events with AI models
+  - Enable real-time data pipeline for game recommendations
+- **Why Chosen**: 
+  - Required for Google Cloud Partnerships Hackathon (Confluent Challenge)
+  - Enables real-time data streaming architecture
+  - Integrates with Google Cloud Vertex AI for processing
+- **Implementation**: 
+  - Producer streams ratings to `user-ratings` topic
+  - Consumer processes streams and triggers AI analysis
+  - Graceful fallback when not configured
+- **Configuration**: 
+  - Broker: `pkc-619z3.us-east1.gcp.confluent.cloud:9092`
+  - API Key: Configured via environment variables
+  - Topic: `user-ratings`
+
+## Google Cloud Services (New - Hackathon Integration)
+
+### 1. Google Cloud Vertex AI (Gemini)
+- **Status**: ✅ Implemented
+- **Purpose**: 
+  - Process streaming rating data with AI models
+  - Generate insights about rating impact on game scores
+  - Provide real-time AI-powered recommendations
+- **Why Chosen**: 
+  - Required for Google Cloud Partnerships Hackathon
+  - Powerful AI/ML capabilities for real-time processing
+  - Integrates seamlessly with Confluent streams
+- **Implementation**: 
+  - Processes rating events from Confluent streams
+  - Generates AI insights about score changes
+  - Calculates new scores in real-time
+  - Graceful fallback when not configured
+- **Configuration**: 
+  - Project ID: Configured via environment variables
+  - Location: `us-central1` (default)
+  - Model: `gemini-pro`
+  - Service Account: Required for authentication
+
+### 2. WebSocket Server (Real-time Updates)
+- **Status**: ✅ Implemented
+- **Purpose**: 
+  - Broadcast real-time score updates to frontend
+  - Enable live score changes when ratings are submitted
+  - Provide real-time AI insights to users
+- **Why Chosen**: 
+  - Required for real-time user experience
+  - Demonstrates real-time capabilities for hackathon
+  - Works seamlessly with Confluent + Vertex AI pipeline
+- **Implementation**: 
+  - WebSocket server on same port as HTTP server
+  - Broadcasts score updates from AI processing
+  - Frontend receives and displays updates instantly
+  - Auto-reconnect support in frontend
+
+## Integration Summary
+
+### Real-time Pipeline Flow
+1. User submits rating → Saved to MySQL
+2. Rating streamed to Confluent → `user-ratings` topic
+3. Consumer processes stream → Sends to Vertex AI
+4. Vertex AI generates insights → Calculates new score
+5. WebSocket broadcasts update → Frontend updates live
+
+### Fallback Behavior
+- All new services have graceful fallbacks
+- Application works normally without Confluent/Google Cloud
+- Ratings still save to database
+- Existing features unaffected
+
+### Hackathon Compliance
+- ✅ Confluent integration for real-time streaming
+- ✅ Google Cloud Vertex AI for AI processing
+- ✅ Real-time data pipeline demonstrated
+- ✅ Innovative use of streaming data with AI
+
+
+
