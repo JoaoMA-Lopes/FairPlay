@@ -23,6 +23,131 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
   
+  // Real-time score updates state
+  const [realTimeScores, setRealTimeScores] = useState({});
+  const [realTimeNotifications, setRealTimeNotifications] = useState([]);
+
+  // WebSocket connection for real-time updates
+  useEffect(() => {
+    // Determine WebSocket URL based on API base
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsHost = apiBase && !apiBase.startsWith('/') 
+      ? new URL(apiBase).host 
+      : window.location.host;
+    const wsUrl = `${wsProtocol}//${wsHost}`;
+
+    let ws = null;
+    let reconnectTimeout = null;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
+
+    function connectWebSocket() {
+      try {
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+          console.log('[WEBSOCKET] Connected to real-time updates');
+          reconnectAttempts = 0;
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === 'score-update') {
+              const { appid, newScore, gameName, ratingCount, aiInsight } = data.data;
+              
+              // Update score in real-time
+              setRealTimeScores(prev => ({
+                ...prev,
+                [appid]: {
+                  score: newScore,
+                  ratingCount,
+                  updatedAt: Date.now(),
+                }
+              }));
+
+              // Update browse list if it's currently displayed
+              setBrowse(prev => prev.map(item => 
+                item.appid === appid 
+                  ? { ...item, score: newScore }
+                  : item
+              ));
+
+              // Show notification
+              if (gameName && newScore !== null) {
+                const notification = {
+                  id: Date.now(),
+                  type: 'score-update',
+                  message: `${gameName} score updated to ${newScore.toFixed(1)}`,
+                  aiInsight: aiInsight,
+                  appid,
+                };
+                setRealTimeNotifications(prev => [...prev, notification]);
+                
+                // Auto-remove notification after 5 seconds
+                setTimeout(() => {
+                  setRealTimeNotifications(prev => prev.filter(n => n.id !== notification.id));
+                }, 5000);
+              }
+            } else if (data.type === 'connected') {
+              console.log('[WEBSOCKET]', data.message);
+            } else if (data.type === 'pong') {
+              // Keepalive response
+            }
+          } catch (error) {
+            console.error('[WEBSOCKET] Error parsing message:', error);
+          }
+        };
+
+        ws.onerror = (error) => {
+          console.error('[WEBSOCKET] Error:', error);
+        };
+
+        ws.onclose = () => {
+          console.log('[WEBSOCKET] Connection closed');
+          ws = null;
+          
+          // Attempt to reconnect
+          if (reconnectAttempts < maxReconnectAttempts) {
+            reconnectAttempts++;
+            const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000); // Exponential backoff, max 30s
+            console.log(`[WEBSOCKET] Reconnecting in ${delay}ms (attempt ${reconnectAttempts}/${maxReconnectAttempts})...`);
+            reconnectTimeout = setTimeout(connectWebSocket, delay);
+          } else {
+            console.log('[WEBSOCKET] Max reconnection attempts reached');
+          }
+        };
+
+        // Send ping every 30 seconds to keep connection alive
+        const pingInterval = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping' }));
+          }
+        }, 30000);
+
+        return () => {
+          clearInterval(pingInterval);
+          if (reconnectTimeout) clearTimeout(reconnectTimeout);
+          if (ws) {
+            ws.close();
+          }
+        };
+      } catch (error) {
+        console.error('[WEBSOCKET] Failed to connect:', error);
+      }
+    }
+
+    connectWebSocket();
+
+    return () => {
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (ws) {
+        ws.close();
+      }
+    };
+  }, [apiBase]);
+
   // Persist login state
   useEffect(() => {
     const savedSteamId = localStorage.getItem('indielens_steamId');
@@ -798,7 +923,7 @@ export default function App() {
       )}
 
       {tab === 'browse' && (
-        <Browse apiBase={apiBase} data={browse} setData={setBrowse} onSelectGame={(g) => { 
+        <Browse apiBase={apiBase} data={browse} setData={setBrowse} realTimeScores={realTimeScores} onSelectGame={(g) => { 
           window.scrollTo({ top: 0, behavior: 'smooth' });
           setTab('detail'); 
           setSelectedGame(g); 
@@ -1914,7 +2039,7 @@ function WhyWereHere({ apiBase, logoPath = '/logo.png' }) {
   );
 }
 
-function Browse({ apiBase, data, setData, onSelectGame, selectedGenre, searchQuery }) {
+function Browse({ apiBase, data, setData, onSelectGame, selectedGenre, searchQuery, realTimeScores = {} }) {
   const [genres, setGenres] = useState([]);
   const [tags, setTags] = useState([]);
   const [tagGames, setTagGames] = useState({}); // { tagName: [games] }
@@ -2185,7 +2310,14 @@ function Browse({ apiBase, data, setData, onSelectGame, selectedGenre, searchQue
                         <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name || 'Unknown title'}</div>
                         <div style={{ fontSize: 12, opacity: 0.8 }}>{(item.genres||[]).slice(0,2).join(', ')}</div>
                       </div>
-                      <div className="badge">{item.score?.toFixed(1) ?? '—'}</div>
+                      <div className="badge" style={{
+                        ...(realTimeScores[item.appid] ? {
+                          animation: 'pulse 0.5s ease-in-out',
+                          border: '2px solid #4ECDC4',
+                        } : {})
+                      }}>
+                        {(realTimeScores[item.appid]?.score ?? item.score)?.toFixed(1) ?? '—'}
+                      </div>
                     </div>
                   </div>
                 ))}

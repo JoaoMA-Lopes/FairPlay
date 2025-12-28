@@ -6,7 +6,11 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import mysql from 'mysql2/promise';
+import http from 'http';
 import { scrapeMetacriticList, calculateStatistics } from './scrape-metacritic.js';
+import { streamRatingToConfluent, connectProducer } from './confluent-producer.js';
+import { startConsumer } from './confluent-consumer.js';
+import { initializeWebSocketServer } from './realtime-websocket.js';
 
 // Lazy load bcrypt to avoid crashing if not installed
 let bcryptCache = { loaded: false, module: null, promise: null };
@@ -45,6 +49,10 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Create HTTP server for WebSocket support
+const httpServer = http.createServer(app);
+
 // Serve genre title images
 const genreImagesPath = path.resolve(__dirname, '../Genretitles');
 console.log('[DEBUG] Genre images path:', genreImagesPath);
@@ -1065,6 +1073,37 @@ app.post('/rate', async (req, res) => {
         aggregateScore = scoreData.score;
       }
     }
+    
+    // Stream rating to Confluent (async, don't wait)
+    const weight = result?.breakdown?.weight ?? 0;
+    const raw = result?.raw ?? rating;
+    const weightedScore = raw * weight;
+    
+    // Get game name for streaming
+    let gameName = null;
+    if (dbPool) {
+      try {
+        const [gameRows] = await dbPool.query('SELECT name FROM games WHERE appid = ?', [appid]);
+        gameName = gameRows[0]?.name || null;
+      } catch (e) {
+        // Ignore errors
+      }
+    }
+    
+    streamRatingToConfluent({
+      steamId,
+      appid,
+      rating: raw,
+      weight,
+      profileMatch: result?.breakdown?.profileMatch ?? null,
+      engagement: result?.breakdown?.engagement ?? null,
+      penaltyAPH: result?.breakdown?.penaltyAPH ?? result?.breakdown?.softPenaltyAPH ?? null,
+      weightedScore,
+      reviewText: reviewText && reviewText.trim() ? reviewText.trim() : null,
+      gameName,
+    }).catch(err => {
+      console.warn('[CONFLUENT] Failed to stream rating (non-blocking):', err.message);
+    });
     
     res.json({ 
       ...result, 
@@ -2250,8 +2289,19 @@ Provide a clear, friendly explanation (2-3 sentences) of what this means.`;
   }
 });
 
-app.listen(PORT, () => {
+// Initialize WebSocket server
+initializeWebSocketServer(httpServer);
+
+httpServer.listen(PORT, async () => {
   console.log(`IndieLens bridge listening on ${PORT}`);
+  console.log(`[WEBSOCKET] WebSocket server ready on ws://localhost:${PORT}`);
+  
+  // Connect Confluent producer on startup
+  await connectProducer();
+  
+  // Start Confluent consumer to process streams
+  await startConsumer();
+  
   if (RAINDROP_API_KEY) {
     console.log('[RAINDROP] API key configured');
   } else {
@@ -2261,6 +2311,11 @@ app.listen(PORT, () => {
     console.log('[VULTR] API key configured');
   } else {
     console.log('[VULTR] API key not configured, using fallback mode');
+  }
+  if (process.env.GCP_PROJECT_ID) {
+    console.log('[VERTEX AI] Google Cloud project configured:', process.env.GCP_PROJECT_ID);
+  } else {
+    console.log('[VERTEX AI] Google Cloud project not configured');
   }
 }).on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
