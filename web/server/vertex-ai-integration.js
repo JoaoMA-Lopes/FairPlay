@@ -27,14 +27,16 @@ function initializeVertexAI() {
 
   try {
     // Initialize Vertex AI
+    // Use 'global' location for better model availability
     vertexAI = new VertexAI({
       project: projectId,
-      location: location,
+      location: 'global', // Use global instead of region-specific
     });
 
-    // Get Gemini model
+    // Get Gemini model - use gemini-1.5-flash (without version suffix)
+    // Note: Model availability depends on region and API enablement
     model = vertexAI.preview.getGenerativeModel({
-      model: 'gemini-pro',
+      model: 'gemini-1.5-flash',
     });
 
     console.log('[VERTEX AI] Initialized with project:', projectId);

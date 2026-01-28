@@ -41,6 +41,10 @@ Debug/
 # Config/secrets
 config/config.json
 
+# Node modules
+node_modules/
+**/node_modules/
+
 # Misc
 *.DS_Store
 Thumbs.db

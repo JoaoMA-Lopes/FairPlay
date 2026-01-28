@@ -31,3 +31,6 @@ std::string getsteamURL(const std::string& friendcode);
 User createuser(const std::string& apiKey, CURL* curl);
 
 bool getcommunityvisibilityandprofilestates(CURL* curl, const std::string& apiKey, uint64_t steamid, User& user);
+
+// Non-interactive: build a User from a SteamID64 using Web API (no prompts)
+User loadUserFromSteamId(CURL* curl, const std::string& apiKey, uint64_t steamid);

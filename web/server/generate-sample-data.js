@@ -1,232 +1,214 @@
-// Generate realistic sample data based on research findings
-// This can be used if scraping doesn't work
+import mysql from 'mysql2/promise';
+import dotenv from 'dotenv';
+import { streamRatingToConfluent } from './confluent-producer.js';
 
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Sample games with realistic data
+const SAMPLE_GAMES = [
+  { appid: 311690, name: 'Enter the Gungeon', genre: 'Action', tags: ['rogue-like', 'bullet-hell', 'indie'] },
+  { appid: 413150, name: 'Stardew Valley', genre: 'Simulation', tags: ['farming', 'indie', 'relaxing'] },
+  { appid: 271590, name: 'Grand Theft Auto V', genre: 'Action', tags: ['open-world', 'crime', 'multiplayer'] },
+  { appid: 730, name: 'Counter-Strike: Global Offensive', genre: 'Action', tags: ['fps', 'competitive', 'multiplayer'] },
+  { appid: 1174180, name: 'Red Dead Redemption 2', genre: 'Action', tags: ['open-world', 'western', 'story-rich'] },
+  { appid: 1091500, name: 'Cyberpunk 2077', genre: 'RPG', tags: ['sci-fi', 'open-world', 'story-rich'] },
+  { appid: 1245620, name: 'ELDEN RING', genre: 'Action', tags: ['souls-like', 'difficult', 'open-world'] },
+  { appid: 1599340, name: 'Lethal Company', genre: 'Action', tags: ['horror', 'co-op', 'indie'] },
+  { appid: 1086940, name: 'Baldur\'s Gate 3', genre: 'RPG', tags: ['rpg', 'story-rich', 'turn-based'] },
+  { appid: 440, name: 'Team Fortress 2', genre: 'Action', tags: ['fps', 'multiplayer', 'free-to-play'] },
+];
 
-const CACHE_FILE = path.resolve(__dirname, 'metacritic-cache.json');
+// Sample users (Steam IDs)
+const SAMPLE_USERS = [
+  '76561199104831211', // Your actual Steam ID
+  '76561198000000001',
+  '76561198000000002',
+  '76561198000000003',
+  '76561198000000004',
+  '76561198000000005',
+];
 
-// Sample data based on research:
-// - 1996-2001: Critics were harsher (avg -0.5)
-// - 2002-2008: Critics were harsher (avg -0.3)  
-// - 2009-2012: Gap reversed, critics more positive (avg +0.8)
-// - 2013-2018: Gap widened, critics more positive (avg +1.8)
-// Genre bias: Walking sims +0.95, Cinematic +0.8, Platformers -0.6, FPS -0.4
-
-function generateSampleGames() {
-  const games = [];
-  
-  // 1996-2001 era (critics harsher)
-  for (let i = 0; i < 25; i++) {
-    const year = 1996 + Math.floor(Math.random() * 6);
-    const criticScore = 60 + Math.floor(Math.random() * 30);
-    const userScore = criticScore + 0.3 + Math.random() * 0.7; // Users rated higher
-    games.push({
-      title: `Game ${year}-${i}`,
-      criticScore,
-      userScore: Math.round(userScore * 10) / 10,
-      genre: ['Action', 'Adventure', 'RPG', 'Strategy'][Math.floor(Math.random() * 4)],
-      releaseDate: `${year}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
-      scoreDifference: criticScore - (Math.round(userScore * 10) / 10),
-    });
-  }
-  
-  // 2002-2008 era (critics harsher, but less so)
-  for (let i = 0; i < 30; i++) {
-    const year = 2002 + Math.floor(Math.random() * 7);
-    const criticScore = 65 + Math.floor(Math.random() * 25);
-    const userScore = criticScore + 0.2 + Math.random() * 0.4;
-    games.push({
-      title: `Game ${year}-${i}`,
-      criticScore,
-      userScore: Math.round(userScore * 10) / 10,
-      genre: ['Action-Adventure', 'FPS', 'RPG', 'Strategy'][Math.floor(Math.random() * 4)],
-      releaseDate: `${year}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
-      scoreDifference: criticScore - (Math.round(userScore * 10) / 10),
-    });
-  }
-  
-  // 2009-2012 era (gap reverses)
-  for (let i = 0; i < 30; i++) {
-    const year = 2009 + Math.floor(Math.random() * 4);
-    const userScore = 60 + Math.floor(Math.random() * 30);
-    const criticScore = userScore + 0.5 + Math.random() * 1.1; // Critics more positive
-    games.push({
-      title: `Game ${year}-${i}`,
-      criticScore: Math.min(100, Math.round(criticScore)),
-      userScore: Math.round(userScore * 10) / 10,
-      genre: ['Action-Adventure', 'Walking Simulator', 'RPG', 'Cinematic'][Math.floor(Math.random() * 4)],
-      releaseDate: `${year}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
-      scoreDifference: Math.min(100, Math.round(criticScore)) - (Math.round(userScore * 10) / 10),
-    });
-  }
-  
-  // 2013-2018 era (gap widens significantly - target +1.8 average)
-  // But genre bias overrides this for certain genres
-  for (let i = 0; i < 50; i++) {
-    const year = 2013 + Math.floor(Math.random() * 6);
-    const userScore = 60 + Math.floor(Math.random() * 30);
-    const genre = ['Walking Simulator', 'Action-Adventure', 'Cinematic', '3D Platformer', 'FPS'][Math.floor(Math.random() * 5)];
-    
-    // Apply genre-specific target differences directly
-    let targetDiff;
-    if (genre === 'Walking Simulator') {
-      targetDiff = 0.95; // Critics favor
-    } else if (genre === 'Cinematic' || genre === 'Action-Adventure') {
-      targetDiff = 0.8; // Critics favor
-    } else if (genre === '3D Platformer') {
-      targetDiff = -0.6; // Critics penalize (users rate higher)
-    } else if (genre === 'FPS') {
-      targetDiff = -0.4; // Critics penalize (users rate higher)
-    } else {
-      targetDiff = 1.8; // Default for this era
-    }
-    
-    const criticScore = userScore + targetDiff + (Math.random() * 0.4 - 0.2); // Add small variance
-    games.push({
-      title: `Game ${year}-${i}`,
-      criticScore: Math.min(100, Math.max(0, Math.round(criticScore * 10) / 10)),
-      userScore: Math.round(userScore * 10) / 10,
-      genre,
-      releaseDate: `${year}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
-      scoreDifference: Math.min(100, Math.max(0, Math.round(criticScore * 10) / 10)) - (Math.round(userScore * 10) / 10),
-    });
-  }
-  
-  // Apply genre bias to 2009-2012 era games (smaller adjustments)
-  games.forEach(game => {
-    const yearMatch = game.releaseDate?.match(/(\d{4})/);
-    const year = yearMatch ? parseInt(yearMatch[1]) : 0;
-    
-    // Only apply genre bias to games from 2009-2012 (when bias started)
-    if (year >= 2009 && year <= 2012) {
-      if (game.genre === 'Walking Simulator') {
-        // Add +0.95 bias on top of existing difference
-        game.criticScore = Math.min(100, Math.round((game.criticScore + 0.95) * 10) / 10);
-        game.scoreDifference = game.criticScore - game.userScore;
-      } else if (game.genre === 'Cinematic' || game.genre === 'Action-Adventure') {
-        // Add +0.8 bias
-        game.criticScore = Math.min(100, Math.round((game.criticScore + 0.8) * 10) / 10);
-        game.scoreDifference = game.criticScore - game.userScore;
-      } else if (game.genre === '3D Platformer') {
-        // Subtract 0.6 (critics penalize) - but base is already positive, so subtract more
-        game.criticScore = Math.max(0, Math.round((game.criticScore - 1.4) * 10) / 10); // -0.6 from +0.8 base = -1.4 adjustment
-        game.scoreDifference = game.criticScore - game.userScore;
-      } else if (game.genre === 'FPS') {
-        // Subtract 0.4 - adjust from base
-        game.criticScore = Math.max(0, Math.round((game.criticScore - 1.2) * 10) / 10); // -0.4 from +0.8 base = -1.2 adjustment
-        game.scoreDifference = game.criticScore - game.userScore;
-      }
-    }
-  });
-  
-  return games;
-}
-
-function calculateStatistics(games) {
-  const stats = {
-    totalGames: games.length,
-    averageCriticScore: 0,
-    averageUserScore: 0,
-    averageDifference: 0,
-    byYear: {},
-    byGenre: {},
+// Generate realistic ratings based on game quality
+function generateRating(game) {
+  // Base rating on game popularity/quality
+  const baseRatings = {
+    311690: 85,  // Enter the Gungeon - great indie game
+    413150: 95,  // Stardew Valley - beloved
+    271590: 90,  // GTA V - popular
+    730: 88,     // CS:GO - competitive
+    1174180: 92, // RDR2 - acclaimed
+    1091500: 75, // Cyberpunk - mixed
+    1245620: 95, // Elden Ring - GOTY
+    1599340: 90, // Lethal Company - viral
+    1086940: 98, // BG3 - GOTY
+    440: 85,     // TF2 - classic
   };
 
-  if (games.length === 0) return stats;
+  const baseRating = baseRatings[game.appid] || 80;
+  
+  // Add some variance (±10 points)
+  const variance = Math.floor(Math.random() * 21) - 10;
+  const rating = Math.max(0, Math.min(100, baseRating + variance));
+  
+  return rating;
+  }
+  
+// Generate realistic weight based on engagement
+function generateWeight(rating) {
+  // Higher ratings tend to have higher engagement
+  const baseEngagement = 0.7 + (rating / 100) * 0.25;
+  const variance = (Math.random() - 0.5) * 0.1;
+  return Math.max(0.5, Math.min(1.0, baseEngagement + variance));
+}
 
-  let totalCritic = 0;
-  let totalUser = 0;
-  let totalDiff = 0;
+// Get database connection pool (reuse existing pool if available)
+let dbPool = null;
 
-  games.forEach(game => {
-    if (game.criticScore !== null) totalCritic += game.criticScore;
-    if (game.userScore !== null) totalUser += game.userScore;
-    if (game.scoreDifference !== null) totalDiff += game.scoreDifference;
+function getDbPool() {
+  if (!dbPool) {
+    dbPool = mysql.createPool({
+      host: process.env.DB_HOST || 'localhost',
+      user: process.env.DB_USER || 'root',
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME || 'indielens',
+      waitForConnections: true,
+      connectionLimit: 10,
+      queueLimit: 0,
+    });
+  }
+  return dbPool;
+}
 
-    // Group by year range
-    if (game.releaseDate) {
-      const yearMatch = game.releaseDate.match(/(\d{4})/);
-      if (yearMatch) {
-        const year = parseInt(yearMatch[1]);
-        let yearRange;
-        if (year >= 1996 && year <= 2001) yearRange = '1996-2001';
-        else if (year >= 2002 && year <= 2008) yearRange = '2002-2008';
-        else if (year >= 2009 && year <= 2012) yearRange = '2009-2012';
-        else if (year >= 2013 && year <= 2018) yearRange = '2013-2018';
-        else yearRange = year.toString();
-        
-        if (!stats.byYear[yearRange]) {
-          stats.byYear[yearRange] = { count: 0, totalDiff: 0, games: [] };
-        }
-        stats.byYear[yearRange].count++;
-        stats.byYear[yearRange].totalDiff += game.scoreDifference || 0;
-        stats.byYear[yearRange].games.push(game);
+// Generate and insert sample ratings
+async function generateSampleRatings(count = 20, delayMs = 2000) {
+  console.log(`\n🎮 Generating ${count} sample ratings...\n`);
+  
+  const pool = getDbPool();
+  
+  let generated = 0;
+  const errors = [];
+  
+  for (let i = 0; i < count; i++) {
+    try {
+      // Pick random game and user
+      const game = SAMPLE_GAMES[Math.floor(Math.random() * SAMPLE_GAMES.length)];
+      const steamId = SAMPLE_USERS[Math.floor(Math.random() * SAMPLE_USERS.length)];
+      
+      // Generate rating data
+      const rating = generateRating(game);
+      const weight = generateWeight(rating);
+      const profileMatch = 0.9 + Math.random() * 0.1; // 0.9-1.0
+      const engagement = weight;
+      const penaltyAPH = 1.0; // No penalty
+      const weightedScore = rating * weight;
+      
+      // Insert into database (using steamid as BIGINT)
+      const [result] = await pool.execute(
+        `INSERT INTO user_ratings 
+         (steamid, appid, rating, weight, profile_match, engagement, penalty_aph, weighted_score, review_text, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+         ON DUPLICATE KEY UPDATE 
+           rating = VALUES(rating),
+           weight = VALUES(weight),
+           profile_match = VALUES(profile_match),
+           engagement = VALUES(engagement),
+           penalty_aph = VALUES(penalty_aph),
+           weighted_score = VALUES(weighted_score),
+           review_text = VALUES(review_text),
+           created_at = NOW()`,
+        [steamId, game.appid, rating, weight, profileMatch, engagement, penaltyAPH, weightedScore, null]
+      );
+      
+      // Stream to Confluent
+      const ratingData = {
+        steamId,
+        appid: game.appid,
+        rating,
+        weight,
+        profileMatch,
+        engagement,
+        penaltyAPH,
+        weightedScore,
+        reviewText: null,
+        timestamp: new Date().toISOString(),
+        gameName: game.name,
+      };
+      
+      try {
+        await streamRatingToConfluent(ratingData);
+      } catch (confluentError) {
+        // Confluent might not be configured, that's okay
+        console.warn(`⚠️  Could not stream to Confluent: ${confluentError.message}`);
+      }
+      
+      generated++;
+      console.log(`✅ [${generated}/${count}] ${steamId.slice(-8)} rated "${game.name}" (${game.appid}) with ${rating}/100 (weight: ${(weight * 100).toFixed(1)}%)`);
+      
+      // Wait before next rating (to simulate real-time behavior)
+      if (i < count - 1) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+      
+    } catch (error) {
+      errors.push({ index: i, error: error.message });
+      console.error(`❌ Error generating rating ${i + 1}:`, error.message);
       }
     }
 
-    // Group by genre
-    if (game.genre) {
-      const genre = game.genre;
-      if (!stats.byGenre[genre]) {
-        stats.byGenre[genre] = { count: 0, totalDiff: 0, games: [] };
+  console.log(`\n✨ Generated ${generated} ratings successfully!`);
+  if (errors.length > 0) {
+    console.log(`⚠️  ${errors.length} errors occurred`);
+  }
+  
+  return { generated, errors };
       }
-      stats.byGenre[genre].count++;
-      stats.byGenre[genre].totalDiff += game.scoreDifference || 0;
-      stats.byGenre[genre].games.push(game);
-    }
-  });
 
-  stats.averageCriticScore = totalCritic / games.length;
-  stats.averageUserScore = totalUser / games.length;
-  stats.averageDifference = totalDiff / games.length;
-
-  // Calculate averages for year and genre groups
-  Object.keys(stats.byYear).forEach(yearRange => {
-    stats.byYear[yearRange].averageDifference = stats.byYear[yearRange].totalDiff / stats.byYear[yearRange].count;
-  });
-
-  Object.keys(stats.byGenre).forEach(genre => {
-    stats.byGenre[genre].averageDifference = stats.byGenre[genre].totalDiff / stats.byGenre[genre].count;
-  });
-
-  return stats;
+// Generate predictions/insights using Vertex AI (if configured)
+async function generatePredictions() {
+  console.log('\n🤖 Generating AI predictions...\n');
+  
+  // This would use Vertex AI to generate insights
+  // For now, we'll just show the structure
+  console.log('Note: AI predictions require Vertex AI to be configured.');
+  console.log('Once configured, this will generate:');
+  console.log('  - Score trend predictions');
+  console.log('  - Game recommendation insights');
+  console.log('  - User preference analysis');
+  console.log('  - Market trend analysis\n');
 }
 
-function main() {
-  console.log('Generating sample Metacritic data based on research findings...\n');
+// Main function
+async function main() {
+  const args = process.argv.slice(2);
+  const count = parseInt(args[0]) || 20;
+  const delay = parseInt(args[1]) || 2000;
   
-  const games = generateSampleGames();
-  console.log(`Generated ${games.length} sample games`);
+  console.log('🚀 IndieLens Sample Data Generator');
+  console.log('=====================================\n');
   
-  const stats = calculateStatistics(games);
-  
-  const cacheData = {
-    timestamp: new Date().toISOString(),
-    games,
-    stats,
-    isSample: true,
-  };
-  
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(cacheData, null, 2));
-  console.log(`\n✓ Sample data saved to: ${CACHE_FILE}`);
-  console.log('\nStatistics:');
-  console.log(`  Average Critic Score: ${stats.averageCriticScore.toFixed(1)}`);
-  console.log(`  Average User Score: ${stats.averageUserScore.toFixed(1)}`);
-  console.log(`  Average Difference: ${stats.averageDifference.toFixed(2)}`);
-  console.log(`  Games by Year Range: ${Object.keys(stats.byYear).length}`);
-  Object.keys(stats.byYear).forEach(range => {
-    console.log(`    ${range}: ${stats.byYear[range].averageDifference > 0 ? '+' : ''}${stats.byYear[range].averageDifference.toFixed(2)} (${stats.byYear[range].count} games)`);
-  });
-  console.log(`  Games by Genre: ${Object.keys(stats.byGenre).length}`);
-  Object.keys(stats.byGenre).forEach(genre => {
-    console.log(`    ${genre}: ${stats.byGenre[genre].averageDifference > 0 ? '+' : ''}${stats.byGenre[genre].averageDifference.toFixed(2)} (${stats.byGenre[genre].count} games)`);
-  });
+  try {
+    // Generate sample ratings
+    await generateSampleRatings(count, delay);
+    
+    // Generate predictions (if AI is configured)
+    // await generatePredictions();
+    
+    console.log('\n✅ Sample data generation complete!');
+    console.log('\nNext steps:');
+    console.log('  1. Check Confluent Cloud → Topics → user-ratings');
+    console.log('  2. Check server logs for consumer processing');
+    console.log('  3. View ratings on your IndieLens website');
+    console.log('  4. Test real-time updates in browser\n');
+    
+  } catch (error) {
+    console.error('\n❌ Error:', error);
+    process.exit(1);
+  }
 }
 
+// Run if called directly
+if (import.meta.url === `file://${process.argv[1]}`) {
 main();
+}
 
+export { generateSampleRatings, generatePredictions };

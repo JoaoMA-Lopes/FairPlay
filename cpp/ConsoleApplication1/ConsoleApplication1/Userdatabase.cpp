@@ -108,10 +108,11 @@ bool getcommunityvisibilityandprofilestates(CURL* curl, const std::string& apiKe
 		return false; // invalid / nonexistent account
 	}
 
-	const auto& p = r["players"].front(); // getting the front of the player's summary
+    const auto& p = r["players"].front(); // getting the front of the player's summary
 	
 	user.communityvisibility = p.value("communityvisibilitystate", 0); // assigning the user being created's community visibility to the community visibility found in the player
 	user.profilestate = p.value("profilestate", 0); // assigning the user being created's profile state to the community visibility found in the player
+    user.persona_name = p.value("personaname", "");
 	return true; // valid account
 }
 
@@ -230,4 +231,64 @@ User createuser(const std::string& apiKey, CURL* curl)
 
 	return user;
   
+}
+
+User loadUserFromSteamId(CURL* curl, const std::string& apiKey, uint64_t steamid)
+{
+    User user;
+
+    user.steamid = steamid;
+    user.persona_name = "";
+    user.urlprofile = "https://steamcommunity.com/profiles/" + std::to_string(steamid) + "/";
+
+    bool validprofile = getcommunityvisibilityandprofilestates(curl, apiKey, steamid, user);
+    if (!validprofile) {
+        throw std::runtime_error("No Steam profile found for SteamID64: " + std::to_string(steamid));
+    }
+
+    std::string ownedgamesurl =
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/"
+        "?key=" + apiKey +
+        "&steamid=" + std::to_string(user.steamid) +
+        "&include_played_free_games=1"
+        "&include_appinfo=1";
+
+    std::string ownedgamesresponse;
+    int ownedgamesresult = Performcurlrequest(curl, ownedgamesurl, ownedgamesresponse);
+    if (ownedgamesresult != 1 || ownedgamesresponse.empty()) {
+        std::cerr << "Failed to fetch owned games for " << user.steamid << "\n";
+        return user;
+    }
+
+    auto parsedresponse = nlohmann::json::parse(ownedgamesresponse, nullptr, false);
+    if (parsedresponse.is_discarded() || !parsedresponse.contains("response")) {
+        std::cerr << "Invalid JSON\n";
+        return user;
+    }
+
+    if (parsedresponse["response"].contains("games")) {
+        for (const auto& g : parsedresponse["response"]["games"]) {
+            Usergame ug;
+            ug.name = g.value("name", "");
+            ug.appid = g.value("appid", 0);
+            ug.playtime_forever = g.value("playtime_forever", 0);
+            ug.last_played = g.value("rtime_last_played", 0);
+
+            auto achJson = getplayerachievements(curl, apiKey, user.steamid, ug.appid);
+            if (!achJson.is_discarded() && achJson.contains("playerstats") && achJson["playerstats"].value("success", false)) {
+                for (const auto& a : achJson["playerstats"]["achievements"]) {
+                    AchievementUnlock au(
+                        a.value("apiname", ""),
+                        a.value("achieved", 0) == 1,
+                        a.value("unlocktime", 0)
+                    );
+                    ug.achievements[au.api_name] = au;
+                }
+            }
+
+            user.addGame(ug);
+        }
+    }
+
+    return user;
 }

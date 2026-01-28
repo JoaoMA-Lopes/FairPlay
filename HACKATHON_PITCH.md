@@ -53,57 +53,70 @@ Prevents manipulation by comparing your achievements-per-hour to similar games:
 
 ## Technical Excellence
 
-### Architecture: Production-Ready Stack
+### Architecture: Production-Ready Stack on Raindrop
 
 **Backend (C++17)**:
 - High-performance C++ for complex mathematical calculations
-- MySQL X DevAPI for robust data management
-- libcurl for seamless Steam API integration
+- Raindrop MCP Server for seamless platform integration
+- libcurl for Steam API integration
 - Steam Web API for real-time game and player data
 - Non-blocking CLI modes for scalability
 
+**Raindrop Platform**:
+- **SmartSQL**: Intelligent database operations with query optimization
+- **SmartBuckets**: Scalable storage for game metadata and user libraries
+- **SmartMemory**: Intelligent caching layer for fast data retrieval
+- **SmartInference**: AI-powered recommendations and summarization
+- **MCP Server**: Model Context Protocol for backend integration
+
 **Bridge Server (Node.js Express)**:
-- RESTful API design
+- RESTful API design connecting C++ backend to Raindrop
 - Asynchronous processing for long-running tasks
-- Score aggregation system with real-time updates
+- Score aggregation with real-time updates via SmartSQL
 - Robust error handling and timeout management
 
 **Frontend (React + Vite)**:
 - Modern, responsive UI inspired by Metacritic's proven design
-- Real-time weighting preview
-- Genre and tag-based browsing
+- Real-time weighting preview powered by SmartInference
+- Genre and tag-based browsing with SmartSQL queries
 - Complete game detail pages with Steam integration
 
-**Database (MySQL)**:
-- Normalized schema for efficiency
-- Full audit trail of ratings and weighting breakdowns
-- Support for both weighted and individual scores
+**Vultr Services**:
+- AI Inference endpoints for real-time game recommendations
+- Compute resources for backend processing
+- Scalable infrastructure for handling traffic spikes
 
-### Chrome Built-in AI: The Competitive Edge
+### AI-Powered Intelligence: Raindrop Platform & Vultr
 
-We've integrated **four Chrome Built-in AI APIs** to enhance user experience:
+We've integrated **LiquidMetal AI's Raindrop Platform** for intelligent, scalable game recommendations:
 
-1. **Proofreader API**: Automatically corrects grammar in user reviews
-2. **Summarizer API**: Condenses lengthy game descriptions for quick scanning
-3. **Prompt API**: Provides AI-powered explanations of why games match your profile, complete with mathematical details
-4. **Translator API**: Makes IndieLens accessible to international gamers
+1. **SmartInference**: AI-powered summarization of game descriptions and personalized recommendation explanations
+2. **SmartSQL**: Intelligent query optimization for fast game browsing and filtering
+3. **SmartBuckets**: Scalable storage for game metadata and user libraries
+4. **SmartMemory**: Intelligent caching for instant game detail loads
 
-**All processing happens client-side**—your privacy is protected.
+**Vultr Integration**: 
+- AI Inference endpoints for real-time, personalized game recommendations
+- Scalable compute resources for backend processing
+
+**All powered by Raindrop's privacy-respecting infrastructure**—your data stays secure.
 
 ## What We've Built
 
 - **Full C++ Backend**: Steam library ingestion, weighting calculations, user management
+- **Raindrop Platform Integration**: SmartSQL, SmartBuckets, SmartMemory, SmartInference
 - **Modern Web Frontend**: Browse, search, rate, and discover games
-- **AI-Enhanced UX**: Grammar checking, summarization, personalized recommendations
-- **Production Database**: MySQL schema with user accounts, ratings, and game metadata
+- **AI-Enhanced UX**: SmartInference-powered summarization and personalized recommendations
+- **Vultr Integration**: AI inference endpoints for real-time recommendations
+- **Scalable Database**: Raindrop SmartSQL with intelligent query optimization
 - **Real-Time Scoring**: Instant updates as ratings are submitted
-- **Comprehensive Documentation**: Judge setup guides, API documentation, submission notes
+- **Comprehensive Documentation**: Migration plans, setup guides, API documentation
 
 ## Demo
 
-**Try it now**: https://joaoma-lopes.github.io/indielens/
+**Live Demo**: https://joaoma-lopes.github.io/indielens/
 
-**Full setup**: See `JUDGES_SETUP.md` in our repository for complete instructions to run the full application with C++ backend, MySQL database, and Chrome AI integration.
+**Full Setup**: See `LIQUIDMETAL_MIGRATION.md` and `README.md` in our repository for complete instructions to run the full application with C++ backend, Raindrop Platform, and Vultr integration.
 
 ## The Impact
 
@@ -123,9 +136,9 @@ Every indie developer deserves a fair shot at success. Every gamer deserves to d
 
 ---
 
-**Built for the Chrome Built-in AI Hackathon 2025**  
+**Built for The AI Champion Ship Hackathon 2025**  
 **Open Source**: MIT License  
-**Tech Stack**: C++17, Node.js, React, MySQL, Chrome Built-in AI APIs  
+**Tech Stack**: C++17, Node.js, React, LiquidMetal AI Raindrop Platform, Vultr AI Services  
 
 **Let's make indie game discovery intelligent, fair, and accessible.**
 

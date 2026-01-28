@@ -1,8 +1,8 @@
 # IndieLens
 
-**Personalized Game Discovery Powered by Steam Data and Chrome Built-in AI**
+**Personalized Game Discovery Powered by Steam Data and AI**
 
-IndieLens is a sophisticated game recommendation platform that uses your Steam gaming history to create personalized, engagement-aware ratings for indie games. Integrated with Chrome's Built-in AI APIs for enhanced user experience.
+IndieLens is a sophisticated game recommendation platform that uses your Steam gaming history to create personalized, engagement-aware ratings for indie games. Built on LiquidMetal AI's Raindrop Platform with Vultr services for scalable AI workloads.
 
 ![IndieLens Screenshot](https://via.placeholder.com/1200x600?text=IndieLens+Interface)
 
@@ -16,11 +16,10 @@ IndieLens is a sophisticated game recommendation platform that uses your Steam g
 - **Rating & Review System**: Submit weighted ratings with optional text reviews
 - **Developer Analytics**: See detailed breakdowns of user ratings with hours, achievements, and weighting factors
 
-### AI-Enhanced Features (Chrome Built-in AI)
-- **Grammar Checking**: AI-powered proofreading for user reviews
-- **Smart Summarization**: Condense long game descriptions
-- **AI Recommendations**: Get explanations for why games match your profile
-- **Translation Support**: Website-wide translation toggle
+### AI-Enhanced Features
+- **Smart Summarization**: AI-powered condensation of long game descriptions
+- **AI Recommendations**: Get personalized explanations for why games match your profile
+- **Developer Analytics**: AI-driven insights into player engagement patterns
 
 ## 🧮 The Weighting Algorithm
 
@@ -47,20 +46,22 @@ Compares achievements-per-hour to similarity-weighted baseline from your similar
 ## 🛠️ Technology Stack
 
 - **Backend**: C++17, MySQL X DevAPI, libcurl, nlohmann/json
+- **Platform**: LiquidMetal AI Raindrop Platform (SmartBuckets, SmartSQL, SmartMemory, SmartInference)
 - **Bridge**: Node.js Express server
-- **Frontend**: React + Vite
-- **Database**: MySQL
-- **APIs**: Steam Web API, Steam Store API
-- **AI**: Chrome Built-in AI APIs (Proofreader, Summarizer, Prompt, Translator)
+- **Frontend**: React + Viteimage.png
+- **Database**: MySQL (migrating to Raindrop SmartSQL)
+- **Infrastructure**: Vultr services for AI workloads
+- **APIs**: Steam Web API, Steam Store API, Raindrop MCP Server
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- MySQL 8.0+
+- MySQL 8.0+ (or Raindrop SmartSQL)
 - Node.js 18+
 - Visual Studio 2019+ (for C++ backend)
 - Steam API Key
-- Chrome Canary (for AI features)
+- Raindrop Platform account
+- Vultr account (for AI workloads)
 
 ### Installation
 
@@ -110,30 +111,21 @@ npm run dev
 ```
 
 8. **Access Application**:
-- Open http://localhost:5173 in Chrome Canary
-- Enable Chrome AI flags in `chrome://flags`
-
-### Chrome AI Setup
-
-1. Install [Chrome Canary](https://www.google.com/chrome/canary/)
-2. Enable flags in `chrome://flags`:
-   - `#prompt-api-for-gemini-nano`: Enabled
-   - `#summarization-api-for-gemini-nano`: Enabled
-   - `#proofreader-api-for-gemini-nano`: Enabled
-   - `#optimization-guide-on-device-model`: Enabled
-3. Restart Chrome Canary
-
-For detailed setup instructions for judges, see [JUDGES_SETUP.md](JUDGES_SETUP.md)
+- Open http://localhost:5173 in your browser
+- Configure Raindrop MCP Server connection
 
 ## 📋 APIs Used
 
-### Chrome Built-in AI APIs
-1. **Proofreader API**: Grammar checking for reviews
-2. **Summarizer API**: Summarizing descriptions
-3. **Prompt API**: Interactive game recommendations
-4. **Translator API**: Multi-language support
-5. **Writer API**: Available in code
-6. **Rewriter API**: Available in code
+### Raindrop Platform Components
+1. **SmartBuckets**: Scalable storage for game data and user libraries
+2. **SmartSQL**: Database operations with intelligent query optimization
+3. **SmartMemory**: Caching and fast retrieval of game metadata
+4. **SmartInference**: AI-powered game recommendations and summaries
+5. **Raindrop MCP Server**: Model Context Protocol integration
+
+### Vultr Services
+- AI Inference endpoints for real-time recommendations
+- Compute resources for backend processing
 
 ### External APIs
 - Steam Web API (game details, user library, achievements)
@@ -165,9 +157,9 @@ Key tables:
 ## 🔒 Privacy
 
 IndieLens is designed with privacy in mind:
-- All AI processing happens **client-side**
-- No personal data sent to third-party AI services
-- Steam data stored locally in your database
+- User data stored securely in Raindrop SmartBuckets
+- AI processing via Raindrop's privacy-respecting infrastructure
+- Steam data handled according to privacy best practices
 
 ## 📝 License
 
@@ -184,9 +176,9 @@ For questions or support, open an issue on GitHub.
 ## 🔗 Links
 
 - [Documentation](https://github.com/yourusername/indielens/wiki)
-- [Chrome AI Integration Notes](HACKATHON_SUBMISSION_NOTES.md)
-- [Judge Setup Instructions](JUDGES_SETUP.md)
+- [LiquidMetal AI Raindrop Platform](https://liquidmetal.ai)
+- [Migration Plan](LIQUIDMETAL_MIGRATION.md)
 
 ---
 
-Built for the Chrome Built-in AI Hackathon 2025
+Built for The AI Champion Ship Hackathon 2025

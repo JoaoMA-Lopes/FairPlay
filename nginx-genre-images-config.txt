@@ -1,0 +1,35 @@
+# Add this location block to your Nginx configuration
+# File: /etc/nginx/sites-available/indielens
+
+# Add this BEFORE the /api location block:
+
+location /genre-images {
+    alias /root/indielens/web/Genretitles;
+    expires 30d;
+    add_header Cache-Control "public, immutable";
+}
+
+# Your existing /api location block should remain:
+location /api {
+    rewrite ^/api(.*)$ $1 break;
+    proxy_pass http://127.0.0.1:5179;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+

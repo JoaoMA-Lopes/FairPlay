@@ -30,6 +30,8 @@ void dotherating(mysqlx::Session& sess, uint64_t steamid, const User& user);
 
 double achievementpercentage(mysqlx::Session& sess, int appid);
 
-double engagementcalc(uint64_t steamid, const User& u, const Usergame& ug);
+double engagementcalc(mysqlx::Session& sess, uint64_t steamid, const User& u, const Usergame& ug);
 
 double profilematchcalc(mysqlx::Session& sess, uint64_t steamid, const User& u, const Usergame& ug);
+
+double soft_penalty_aph(mysqlx::Session& sess, const User& user, const Usergame& targetUG);
